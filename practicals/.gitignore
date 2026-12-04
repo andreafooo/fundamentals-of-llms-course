@@ -1,7 +1,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
-data/
 runs/
 logs/
 submissions/*
@@ -11,3 +10,12 @@ environment.txt
 .env.*
 !.env.example
 .DS_Store
+data/*
+!data/a1/
+data/a1/*
+!data/a1/tokenizer/
+!data/a1/laptop/
+!data/a1/splits/
+data/a1/splits/*
+!data/a1/splits/split.json
+!data/a1/splits/laptop-*.txt

@@ -1,0 +1,26 @@
+{
+  "format": "course-tokenizer-training-v1",
+  "source": {
+    "path": "/home/aforster/llm-course/fundamentals-of-llms-course/practicals/data/a1/splits/train.txt",
+    "sha256": "3c736b496d1bf18073da4a6ad586246adc0caf6157d8bf63743e230093abf952",
+    "format": "text",
+    "text_field": "text",
+    "separator": "<|endoftext|>"
+  },
+  "vocab_size": 4096,
+  "eot_id": 0,
+  "tokenizer_training": {
+    "selection": "training_sha256_order_whole_documents",
+    "max_bytes": 33554432,
+    "documents": 11133,
+    "bytes": 33554022,
+    "framed_text_sha256": "683f0a058d0c0550a245c08790993886514f5c6ae72388f72b1848e318b18234",
+    "source_documents": 534127,
+    "duplicates_removed": 0
+  },
+  "tokenizer_sha256": "09a5f524c5814dd77e84b269b7688c3cfde9c4db082e1c66667b929ca4728e31",
+  "document_split": {
+    "path": "/home/aforster/llm-course/fundamentals-of-llms-course/practicals/data/a1/splits/split.json",
+    "sha256": "367af027f828c7c068b0689aae1dade3ca9f0fb5113bb26ef13bebbe30dadabd"
+  }
+}
