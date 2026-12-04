@@ -1,0 +1,57 @@
+{
+  "format": "course-document-split-v1",
+  "source": {
+    "path": "/home/aforster/llm-course/fundamentals-of-llms-course/practicals/data/raw/training-data.txt",
+    "sha256": "834880717923781c64a9c82c036ddbb73f8e5d6b2645f2ecfb4c9c9a8472d6d2",
+    "format": "text"
+  },
+  "seed": 666,
+  "val_fraction": 0.0125,
+  "assignment": "sha256(ascii(seed) + NUL + UTF8(text)), first 64 bits, big endian",
+  "subset_selection": "in-order whole documents; skip documents exceeding the remaining cap",
+  "caps": {
+    "train": null,
+    "val": null,
+    "laptop_train": 2097152,
+    "laptop_val": 65536
+  },
+  "input_documents": 541041,
+  "unique_documents": 541041,
+  "duplicates_removed": 0,
+  "assigned_documents": {
+    "train": 534127,
+    "val": 6914
+  },
+  "disjoint": true,
+  "laptop_subsets_nested": true,
+  "splits": {
+    "train": {
+      "documents": 534127,
+      "bytes": 1589430476,
+      "omitted_for_cap": 0,
+      "file": "train.txt",
+      "sha256": "3c736b496d1bf18073da4a6ad586246adc0caf6157d8bf63743e230093abf952"
+    },
+    "laptop_train": {
+      "documents": 710,
+      "bytes": 2097152,
+      "omitted_for_cap": 533417,
+      "file": "laptop-train.txt",
+      "sha256": "04f99b3a731046a8afd7e1e2d3c28099258f93abd478eb9987b959024def81c0"
+    },
+    "val": {
+      "documents": 6914,
+      "bytes": 21187634,
+      "omitted_for_cap": 0,
+      "file": "val.txt",
+      "sha256": "d151e06fe0f89ec1f18d62886afe345151ac409e5b5485b9db87a58a7243464c"
+    },
+    "laptop_val": {
+      "documents": 26,
+      "bytes": 65530,
+      "omitted_for_cap": 6888,
+      "file": "laptop-val.txt",
+      "sha256": "fb86a1c622b5aa46534a41744e8073491d1da8422097093ad628411a6dd83e82"
+    }
+  }
+}
