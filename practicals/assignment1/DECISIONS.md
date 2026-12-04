@@ -14,9 +14,33 @@ Much of this goes straight into the report.
 
 ## Data
 
-- **Validation fraction** (open): spec suggests `0.01` (~5,000 docs). Need two sentences
-  of justification for the report.
-- **Split seed** (open): spec suggests `0`.
+- **Validation fraction `0.0125`** (decided): ~1.25% of documents, roughly 6,000 docs and
+  ~19 MB of text (estimates; real counts in `data/a1/splits/split.json`). Reason for this
+  exact value: about 0.5%–2% is a sensible range (below it the estimate gets noisier,
+  above it evaluation costs more time and training data); 1.25% is the midpoint.
+  Why so much smaller than the usual 80/20 or 90/10: those come from small datasets.
+  What matters is the absolute size of the validation set, and here 1% is already
+  thousands of documents and millions of scored tokens.
+  Supporting arguments:
+  - Both models are scored on the same documents, so per-document difficulty cancels out
+    in the comparison; a few thousand documents give a stable difference.
+  - The full validation set is scored ~31 times per run. Rough estimate: ~10% extra time
+    at 1.25% (vs. ~8% at 1%, ~40% at 5%).
+  - The training budget (500M tokens) already repeats some training data; a larger
+    validation share would increase that repetition.
+  - Grading uses a separate held-out set, so validation only selects `best.pt` and
+    compares the two runs; it doesn't have to be the final test.
+- **Split seed `666`** (decided): chosen once before seeing any split, not tuned.
+  Only decides which documents go to validation. The training seed (`seed: 0` in the
+  configs) is separate and stays the same for both runs.
+- **Validation stays FineWeb** (decided). It selects `best.pt`; choosing checkpoints on
+  test-like data would blur validation and test.
+- **Optional extra evaluation** (open): the grading set is reportedly not FineWeb. After
+  training, score both `best.pt` on a few MB of non-FineWeb text (e.g. Wikipedia,
+  Gutenberg) with `tools.py evaluate CHECKPOINT --text FILE` to see whether the
+  modification's effect holds under a distribution shift.
+- **Split command**: `sbatch assignment1/prepare.sbatch data/raw/training-data.txt data/a1 0.0125 666`
+  (job 10633, cluster copy of the script with the GSC account/partition lines removed).
 
 ## Training setup
 
