@@ -47,7 +47,21 @@ class Attention(nn.Module):
         cos/sin contain positions up to the configured maximum context.
         See assignment.md for exact shapes, scaling and mask direction.
         """
-        raise NotImplementedError("TODO 1: Attention.forward")
+        B, T, C = x.shape
+        D = C // self.heads
+        q, k, v = self.qkv(x).split(C, dim=-1)           # each [B, T, C]
+        q = q.view(B, T, self.heads, D).transpose(1, 2)  # [B, H, T, D]
+        k = k.view(B, T, self.heads, D).transpose(1, 2)
+        v = v.view(B, T, self.heads, D).transpose(1, 2)
+        q = rotate(q, cos[:T], sin[:T])                  # positions via rotation
+        k = rotate(k, cos[:T], sin[:T])
+        scores = q @ k.transpose(-2, -1) / math.sqrt(D)          # [B, H, T, T]
+        mask = torch.ones(T, T, dtype=torch.bool, device=x.device).tril() # both on same device
+        scores = scores.masked_fill(~mask, float("-inf"))         # hide future j > i
+        weights = scores.float().softmax(dim=-1).to(v.dtype)     # each row sums to 1
+        y = weights @ v                                  # [B, H, T, D]
+        y = y.transpose(1, 2).reshape(B, T, C)           # [B, T, C], heads side by side
+        return self.out(y)
 
 
 class Block(nn.Module):
@@ -68,8 +82,15 @@ class Block(nn.Module):
         Use self.activation to select silu (baseline) or gelu (easy variant).
         See assignment.md for the gated feed-forward equation.
         """
-        raise NotImplementedError("TODO 2: Block.forward")
 
+        act = {"silu": F.silu, "gelu": F.gelu}[self.activation]
+        # 1) attention sublayer: pre-norm + residual
+        x = x + self.attn(self.attn_norm(x), cos, sin)
+        # 2) gated feed-forward sublayer: pre-norm + residual
+        h = self.ffn_norm(x)
+        x = x + self.down(act(self.gate(h)) * self.up(h))
+
+        return x
 
 class GPT(nn.Module):
     def __init__(self, config):
@@ -100,7 +121,39 @@ class GPT(nn.Module):
         Use the blocks, final RMSNorm and tied embedding/output weights.
         The caller already shifts the targets; do not shift them again.
         """
-        raise NotImplementedError("TODO 3: GPT.forward")
+        # 1) validate input
+        if ids.ndim != 2:
+            raise ValueError(f"expected ids with shape [B, T], got {ids.ndim}-D tensor of shape {tuple(ids.shape)}")
+        B, T = ids.shape
+        if not (1 <= T <= self.config.context):
+            raise ValueError(f"sequence length T={T} must be between 1 and context={self.config.context}")
+
+        # 2) embed
+        x = self.embedding(ids)                       # [B, T, C]
+
+        # 3) rotation tables for the first T positions
+        cos, sin = self.cos[:T], self.sin[:T]
+
+        # 4) blocks
+        for block in self.blocks:
+            x = block(x, cos, sin)                    # [B, T, C]
+
+        # 5) final norm
+        x = self.norm(x)
+
+        # 6) tied output projection
+        logits = F.linear(x, self.embedding.weight).float()   # [B, T, V]
+
+        # 7) optional loss
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)),  # [B*T, V]
+                targets.reshape(-1),                  # [B*T]
+                ignore_index=-100,
+            )
+
+        return logits, loss
 
     @torch.no_grad()
     def generate(self, ids, count, temperature=0.8, top_k=40, stop=None):

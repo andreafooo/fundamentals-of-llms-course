@@ -10,7 +10,10 @@ def make_targets(windows):
     Return two integer tensors [B, T] on the same device, preserving the
     original token order. See assignment.md for the next-token objective.
     """
-    raise NotImplementedError("TODO 4: make_targets")
+
+    inputs = windows[:, :-1]   # [B, T]: every token except the last
+    targets = windows[:, 1:]   # [B, T]: every token except the first
+    return inputs, targets
 
 
 def train_step(model, optimizer, x, y, precision_context):
@@ -23,7 +26,32 @@ def train_step(model, optimizer, x, y, precision_context):
     the total norm before clipping. The supplied caller sets the learning rate.
     precision_context is a context manager, including on CPU.
     """
-    raise NotImplementedError("TODO 5: train_step")
+
+    model.train()
+    optimizer.zero_grad(set_to_none=True)
+
+    # 2) forward pass under the precision context (e.g. bf16 autocast, or a no-op on CPU)
+    with precision_context:
+        _, loss = model(x, y)
+
+    # 3) reject a nonfinite loss before doing anything with it
+    if not torch.isfinite(loss):
+        raise RuntimeError(f"nonfinite loss: {loss.item()}")
+
+    # 4) backpropagate (outside the context)
+    loss.backward()
+
+    # 5) clip total grad norm to 1.0; returns the norm BEFORE clipping
+    grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    if not torch.isfinite(grad_norm):
+        raise RuntimeError(f"nonfinite gradient norm: {grad_norm.item()}")
+
+    # 6) update parameters
+    optimizer.step()
+
+    return loss.item(), grad_norm.item()
+
+
 
 
 if __name__ == "__main__":

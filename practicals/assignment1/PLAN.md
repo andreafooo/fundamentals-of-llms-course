@@ -2,23 +2,31 @@
 
 Deadline **Sun 13 Dec 2026, 23:59**. Interview 16–18 Dec. Tick items as they're done.
 
+## Schedule
+- **Wed 9**: laptop data, `make_targets`, `Block.forward`, `Attention.forward`; start final-data encoding on cluster
+- **Thu 10**: `GPT.forward`, `train_step`, tests, overfit check, laptop run, GPU timing test, **start baseline** (6 h job limit, no resume)
+- **Fri 11**: choose + implement modification, **start variant**; write 3 tests + bug demo while GPUs run
+- **Sat 12**: plots, package, upload, verify, report, README
+- **Sun 13**: buffer; email by 23:59
+- **Mon 14–Tue 15**: interview prep
+
 ## 0. Setup
-- [ ] Add `upstream` remote, create branch `assignment1`
-- [ ] Create `.venv`, install requirements
-- [ ] Download raw data to `data/raw/` (~1.5 GiB)
+- [x] Add `upstream` remote, create branch `assignment1`
+- [x] Create `.venv`, install requirements
+- [x] Download raw data to `data/raw/` (~1.5 GiB) (on cluster only)
 
 ## 1. Data and tokenizer
-- [ ] Split documents (`split-data`), check counts in `split.json`, check no overlap
-- [ ] Train tokenizer (vocab 4096), try `tokenize` on a sentence
-- [ ] Encode laptop data → `data/a1/laptop`
+- [x] Split documents (`split-data`), check counts in `split.json`, check no overlap
+- [x] Train tokenizer (vocab 4096), try `tokenize` on a sentence
+- [x] Encode laptop data → `data/a1/laptop` (9 Dec, tokenizer sha256 09a5f524…)
 
 ## 2. Implement the TODOs (one at a time)
-- [ ] `make_targets` (easy, I write)
-- [ ] `Block.forward` (easy, I write)
-- [ ] `Attention.forward` (hard, step by step together)
-- [ ] `GPT.forward` (medium, I draft)
-- [ ] `train_step` (medium, I draft)
-- [ ] Supplied tests pass
+- [x] `make_targets` (easy, I write)
+- [x] `Block.forward` (easy, I write) — checked vs. hand computation with stubbed attention; full test pending
+- [x] `Attention.forward` (hard, step by step together) — shape + causality check passes; full test with GPT.forward
+- [x] `GPT.forward` (medium, I draft) — forward test passes; validation + ignore_index checked
+- [x] `train_step` (medium, I draft)
+- [x] Supplied tests pass (4 passed, 9 Dec)
 - [ ] Overfit check: 1 layer, width 16, 2 heads, context 8, one fixed batch, 100 updates → loss clearly drops
 
 ## 3. Laptop run
@@ -26,7 +34,7 @@ Deadline **Sun 13 Dec 2026, 23:59**. Interview 16–18 Dec. Tick items as they'r
 
 ## 4. Final baseline
 - [ ] Decide cluster, GPU and precision (see DECISIONS.md)
-- [ ] Encode final data → `data/a1/final`, copy to cluster
+- [ ] Encode final data → `data/a1/final` on the cluster (splits are there, bins not yet; use `/mnt/local` workaround), check tokenizer sha256 matches
 - [ ] Short timing test on the GPU
 - [ ] Train `runs/a1-baseline`; last line of `metrics.jsonl`: `step: 30518`, `tokens: 500006912`
 
