@@ -50,6 +50,21 @@ Much of this goes straight into the report.
   (job 10633) completed before the crash. Tokenizer and encoding were run in an interactive
   job with output on the compute node's `/mnt/local`, then copied to `data/a1/`.
   Same commands as `prepare.sbatch`, same results; only the location differs.
+- **Final data encoding** (done, 10 Dec): on the cluster login node (compute node fully
+  allocated; laptop download too slow), with `nice -n 19`, 2 threads, output to local
+  ext4 `/tmp` (avoids the NFS cleanup crash), then copied to `data/a1/final`. sha256:
+  tokenizer `09a5f524…` (same as all laptop runs), train.bin `d34128d1…`, val.bin
+  `aa3f9c20…`, all matching `meta.json`. Source = the tokenizer's training text
+  (`3c736b49…`), 0 duplicates removed.
+
+  | | documents | tokens | bytes | bytes/token |
+  |---|---|---|---|---|
+  | train | 534,127 | 455,031,835 | 1,589,430,476 | 3.49 |
+  | val | 6,914 | 6,059,490 | 21,187,634 | 3.50 |
+
+  Training budget 500,006,912 tokens = ~1.1 passes over the distinct training tokens
+  (random windows, so some text is seen twice). Equal bytes/token on train and val:
+  the tokenizer compresses both splits alike.
 - **Tokenizer**: 4,096 tokens, trained on the train split (helper samples up to 32 MiB).
   `tokenizer.json` is 141 KB.
 
@@ -109,7 +124,18 @@ Much of this goes straight into the report.
   GELU, Muon optimizer (not a model feature, needs helper changes, untuned learning rate).
 - **Analysis plan**: score both final models' per-token validation losses with several
   aggregators (M_0.5, M_1, M_2, 99th percentile, share of tokens with p < 0.01) to test
-  whether p = 2 trades average performance for the tail.
+  whether p = 2 trades average performance for the tail. Script:
+  `report/per_token_eval.py` (bpb matches the supplied evaluator exactly).
+  - **Temperature control**: also score the baseline with logits / T, T ∈ {1.1, 1.2}
+    (`--run base_T1.2=RUN@1.2`). Question: does p = 2 beat the baseline at its best
+    temperature on the tail? On the laptop (seed 1) it did not: baseline at T = 1.2 was
+    better than p = 2 in every decile (bpb 2.7557 vs. 2.7833, p99 9.74 vs. 9.94), so the
+    laptop-scale effect of p = 2 looks like hedging plus slower learning. T = 1 is the
+    optimum for the mean (T = 0.9: 2.7347, T = 1.1: 2.7412), and T = 1.1 costs +0.009 bpb
+    but lowers p99 by 0.31: near the optimum the mean is flat, the tail is not.
+  - Also evaluate `last.pt`, not only `best.pt`.
+  - A p = 0.5 GPU run only if a spare GPU is available; it must not delay the two
+    required runs.
 
 ## Test thresholds
 

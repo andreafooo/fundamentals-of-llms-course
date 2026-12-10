@@ -6,6 +6,9 @@ Prints (1) the loss under several aggregators and (2) mean loss per difficulty d
 
   python assignment1/report/per_token_eval.py --data data/a1/laptop \
       --run baseline=runs/laptop-baseline --run p2=runs/laptop-p2 --out runs/per-token-laptop
+
+Append @T to a run to divide its logits by temperature T (default 1.0), e.g.
+  --run base_T1.2=runs/laptop-baseline@1.2
 """
 import argparse
 import json
@@ -23,7 +26,7 @@ from helpers.infrastructure import load_data         # noqa: E402
 
 
 @torch.no_grad()
-def per_token_losses(model, ids, device, batch_size=8):
+def per_token_losses(model, ids, device, temperature=1.0, batch_size=8):
     """Return per-target (losses, target_ids, entropy, top1_correct), in validation order."""
     model.eval()
     context = model.config.context
@@ -38,7 +41,7 @@ def per_token_losses(model, ids, device, batch_size=8):
             x[row, :len(window) - 1], y[row, :len(window) - 1] = window[:-1], window[1:]
         logits, _ = model(torch.from_numpy(x).to(device))
         y = torch.from_numpy(y).to(device).flatten()
-        flat = logits.float().flatten(0, 1)                       # [N, V]
+        flat = logits.float().flatten(0, 1) / temperature         # [N, V]; T > 1 flattens
         loss = F.cross_entropy(flat, y, reduction="none")
         log_probs = flat.log_softmax(-1)
         entropy = -(log_probs.exp() * log_probs).sum(-1)          # spread of the prediction (nats)
@@ -49,6 +52,12 @@ def per_token_losses(model, ids, device, batch_size=8):
         entropies.append(entropy[keep].cpu().numpy())
         top1.append(correct[keep].cpu().numpy())
     return tuple(np.concatenate(part) for part in (losses, targets, entropies, top1))
+
+
+def decile_of(difficulty):
+    """Decile index 0 (easiest) .. 9 (hardest) for each token."""
+    edges = np.percentile(difficulty, np.arange(0, 101, 10))
+    return np.clip(np.searchsorted(edges, difficulty, side="right") - 1, 0, 9)
 
 
 def power_mean(values, p):
@@ -91,7 +100,7 @@ def plot_decile_differences(results, bucket, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", required=True, help="prepared data dir with val.bin and meta.json")
-    parser.add_argument("--run", action="append", required=True, help="NAME=RUN_DIR; the first is the reference")
+    parser.add_argument("--run", action="append", required=True, help="NAME=RUN_DIR[@T]; the first is the reference")
     parser.add_argument("--checkpoint", default="best.pt")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--device", default="cpu")
@@ -100,29 +109,30 @@ def main():
     _, arrays, byte_lengths = load_data(args.data)
     results, entropies, top1s = {}, {}, {}
     for item in args.run:
-        name, run_dir = item.split("=", 1)
+        name, spec = item.split("=", 1)
+        run_dir, _, temp = spec.partition("@")
+        temperature = float(temp) if temp else 1.0
         saved = torch.load(Path(run_dir) / args.checkpoint, map_location="cpu", weights_only=False)
         model = GPT(Config(**saved["model_config"])).to(args.device)
         model.load_state_dict(saved["model"])
-        losses, targets, entropy, top1 = per_token_losses(model, arrays["val"], args.device)
+        losses, targets, entropy, top1 = per_token_losses(model, arrays["val"], args.device, temperature)
         bpb = losses.sum() / byte_lengths[targets].sum() / math.log(2)
-        print(f"{name}: step {saved['step']}, loss_power {saved['model_config'].get('loss_power', 1.0)}, "
+        print(f"{name}: step {saved['step']}, loss_power {saved['model_config'].get('loss_power', 1.0)}, T {temperature}, "
               f"{len(losses)} tokens, mean loss {losses.mean():.4f}, bpb {bpb:.4f}")
         results[name], entropies[name], top1s[name] = losses, entropy, top1
     names = list(results)
     assert len({len(v) for v in results.values()}) == 1, "models must score the same tokens"
 
     # (1) aggregators: lower is better for every column
-    print("\nmodel       M_0.5    M_1     M_2    p90     p99   share p<0.01")
+    print("\nmodel       M_0.5    M_1     M_2    p90     p99   share p_target<0.01")
     for name, L in results.items():
         print(f"{name:10s} {power_mean(L, 0.5):6.3f} {L.mean():6.3f} {power_mean(L, 2):6.3f} "
               f"{np.percentile(L, 90):6.3f} {np.percentile(L, 99):6.3f}   {np.mean(L > math.log(100)):.4f}")
 
     # (2) deciles of difficulty; reference model's loss, and the average over all models (less biased)
-    for label, difficulty in [(f"by {names[0]} loss", results[names[0]]),
-                              ("by mean loss of all models", np.mean([results[n] for n in names], axis=0))]:
-        edges = np.percentile(difficulty, np.arange(0, 101, 10))
-        bucket = np.clip(np.searchsorted(edges, difficulty, side="right") - 1, 0, 9)
+    reference_bucket = decile_of(results[names[0]])
+    mean_bucket = decile_of(np.mean([results[n] for n in names], axis=0))   # used by (3) and the plot
+    for label, bucket in [(f"by {names[0]} loss", reference_bucket), ("by mean loss of all models", mean_bucket)]:
         print(f"\nmean loss per decile ({label}; 0 = easiest)")
         print("decile " + " ".join(f"{n:>10s}" for n in names))
         for d in range(10):
@@ -134,14 +144,14 @@ def main():
     print("\nper decile (by mean loss): entropy of prediction (nats) | top-1 accuracy")
     print("decile " + " ".join(f"{n:>9s}" for n in names) + "  |" + " ".join(f"{n:>9s}" for n in names))
     for d in range(10):
-        mask = bucket == d
+        mask = mean_bucket == d
         print(f"{d:6d} " + " ".join(f"{entropies[n][mask].mean():9.3f}" for n in names) + "  |"
               + " ".join(f"{top1s[n][mask].mean():9.3f}" for n in names))
     print("all    " + " ".join(f"{entropies[n].mean():9.3f}" for n in names) + "  |"
           + " ".join(f"{top1s[n].mean():9.3f}" for n in names))
 
     args.out.mkdir(parents=True, exist_ok=True)
-    plot_decile_differences(results, bucket, args.out / "decile_difference.png")  # bucket: mean-loss deciles
+    plot_decile_differences(results, mean_bucket, args.out / "decile_difference.png")
     np.savez_compressed(args.out / "per_token_losses.npz", **results,
                         **{f"{n}_entropy": v for n, v in entropies.items()},
                         **{f"{n}_top1": v for n, v in top1s.items()})

@@ -34,7 +34,7 @@ Deadline **Sun 13 Dec 2026, 23:59**. Interview 16–18 Dec. Tick items as they'r
 
 ## 4. Final baseline
 - [ ] Decide cluster, GPU and precision (see DECISIONS.md)
-- [ ] Encode final data → `data/a1/final` on the cluster (splits are there, bins not yet; use `/mnt/local` workaround), check tokenizer sha256 matches
+- [x] Encode final data → `data/a1/final` on the cluster (10 Dec, login node, `/tmp` then copied; tokenizer 09a5f524…, train.bin d34128d1…, val.bin aa3f9c20…, all match meta.json)
 - [ ] Short timing test on the GPU
 - [ ] Train `runs/a1-baseline`; last line of `metrics.jsonl`: `step: 30518`, `tokens: 500006912`
 
