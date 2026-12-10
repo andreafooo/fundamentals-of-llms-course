@@ -27,10 +27,10 @@ Deadline **Sun 13 Dec 2026, 23:59**. Interview 16–18 Dec. Tick items as they'r
 - [x] `GPT.forward` (medium, I draft) — forward test passes; validation + ignore_index checked
 - [x] `train_step` (medium, I draft)
 - [x] Supplied tests pass (4 passed, 9 Dec)
-- [ ] Overfit check: 1 layer, width 16, 2 heads, context 8, one fixed batch, 100 updates → loss clearly drops
+- [x] Overfit check: 1 layer, width 16, 2 heads, context 8, one fixed batch, 100 updates → loss clearly drops (3.48 → 0.006, now student test #1)
 
 ## 3. Laptop run
-- [ ] `laptop.json` run: loss decreases, look at metrics and a generated sample
+- [x] `laptop.json` run: loss decreases, look at metrics and a generated sample (`runs/laptop-baseline`: val 8.34 → 6.73, bpb 2.74, beats unigram 7.50; 45 s CPU)
 
 ## 4. Final baseline
 - [ ] Decide cluster, GPU and precision (see DECISIONS.md)
@@ -39,8 +39,8 @@ Deadline **Sun 13 Dec 2026, 23:59**. Interview 16–18 Dec. Tick items as they'r
 - [ ] Train `runs/a1-baseline`; last line of `metrics.jsonl`: `step: 30518`, `tokens: 500006912`
 
 ## 5. Modification
-- [ ] Choose it, write down the expected effect *before* training
-- [ ] Implement and test it on the laptop config
+- [x] Choose it, write down the expected effect *before* training (power-mean loss, p = 2; DECISIONS.md)
+- [x] Implement and test it on the laptop config (`--loss-power`; 2 seeds × p ∈ {0.5, 1, 2})
 - [ ] Train `runs/a1-variant` (same GPU type, precision, seed, data)
 
 ## 6. Tests, comparison, hand-in

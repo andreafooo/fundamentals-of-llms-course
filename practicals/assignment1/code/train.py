@@ -1,5 +1,9 @@
 """Implement target construction and one optimizer update, then run the trainer."""
+import argparse
+
 import torch
+
+import model
 
 from helpers.infrastructure import parse_args, run_training
 
@@ -55,4 +59,9 @@ def train_step(model, optimizer, x, y, precision_context):
 
 
 if __name__ == "__main__":
-    run_training(parse_args(), make_targets, train_step)
+    # Ablation flag, handled here because the supplied parser rejects unknown options.
+    extra = argparse.ArgumentParser(add_help=False)
+    extra.add_argument("--loss-power", type=float, default=1.0)
+    own, rest = extra.parse_known_args()
+    model.LOSS_POWER = own.loss_power
+    run_training(parse_args(rest), make_targets, train_step)

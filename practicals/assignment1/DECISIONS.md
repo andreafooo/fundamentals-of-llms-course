@@ -71,11 +71,52 @@ Much of this goes straight into the report.
 - A small modification (e.g. SiLU → GELU) may change bits per byte by less than
   seed-to-seed noise. Check with a second laptop-config seed if the gap is small.
 
+- **Laptop sanity threshold** (decided): a working model must beat a unigram baseline
+  (token frequencies from laptop train, no context) = **7.50 nats** on laptop val.
+  Uniform guessing = ln(4096) = 8.32. `runs/laptop-baseline` (9 Dec): val 8.34 → 6.73
+  after 500 updates, so it uses context. My earlier guess of 5–6 was too optimistic.
+
 ## Modification
 
-- (open) Choice, expected effect and reason, change in parameter count or compute.
+- **Choice** (decided, 10 Dec, before the GPU run): aggregate per-token training losses with a
+  **power mean M_p, p = 2** instead of the plain mean (p = 1). `Config.loss_power`, set with
+  `train.py --loss-power 2.0`; default 1.0 = baseline, bit-identical to the old loss.
+  Validation/bpb is unaffected: the supplied evaluator computes its own plain mean CE.
+- **Framing**: mean CE = −log(geometric mean of correct-token probabilities), so the baseline
+  maximizes Nash welfare over token positions. For losses (bads) p > 1 is inequality-averse:
+  p = 2 sits between Nash (p = 1) and Rawls/minimax (p → ∞). Gradient weight per token ∝ L_i^(p−1),
+  i.e. ∝ L_i for p = 2: hard tokens get more of the learning signal.
+- **Expected effect** (written before training): slightly **worse** best validation bpb than the
+  baseline, because bpb is exactly the plain mean the baseline optimizes. In exchange, lower loss
+  on the hardest tokens (M_2, upper percentiles of per-token loss). Possibly relatively better
+  under distribution shift (robust-optimization argument), but that is speculative.
+- **Parameters and compute**: no change in parameter count (~28M); extra compute negligible
+  (a power and a mean over B·T per-token losses per step).
+- **Laptop evidence** (laptop config, val bpb at step 500):
+
+  | | seed 0 | seed 1 |
+  |---|---|---|
+  | baseline p=1 | 2.7356 | 2.7327 |
+  | p=0.5 | 2.7318 | 2.7308 |
+  | p=2 | 2.7411 | 2.7833 |
+
+  Seed-to-seed noise of the baseline ≈ 0.003 bpb. p=0.5 is within noise of the baseline;
+  p=2 is worse on both seeds (+0.006, +0.051), learns more slowly from step 200 on, and is
+  stable (max grad norm 1.73 vs. 1.67). Laptop runtimes (45–106 s) varied with machine load,
+  not with the loss.
+- **Why p = 2 rather than 0.5**: clearer hypothesis and a measurable effect; p = 0.5 showed
+  no difference beyond noise. Alternatives considered and not chosen: untied embeddings,
+  GELU, Muon optimizer (not a model feature, needs helper changes, untuned learning rate).
+- **Analysis plan**: score both final models' per-token validation losses with several
+  aggregators (M_0.5, M_1, M_2, 99th percentile, share of tokens with p < 0.01) to test
+  whether p = 2 trades average performance for the tail.
 
 ## Test thresholds
 
-- (open) For each threshold a test uses (e.g. "loss drops by at least X"), record the
-  number and why it was chosen.
+- **Overfit test** (`test_overfits_one_batch`, decided): 1 layer, width 16, 2 heads,
+  context 8, vocab 32, two fixed sequences of 9 IDs, 100 AdamW updates at `lr=1e-2`.
+  Measured (seeds 0, 1, 666): first loss 3.48–3.50, last 0.006–0.008. At `lr=1e-3` the
+  last loss is only ~1.78, too slow for a clear check, hence `1e-2`.
+  Asserts: first loss within 0.3 of `ln(32) = 3.47` (untrained model guesses uniformly;
+  catches wrong init/logit scale) and last loss `< 0.1` (~15x margin over measured,
+  so not flaky, but far below the start).

@@ -3,7 +3,7 @@
 An educational PyTorch implementation, inspired by Karpathy's micro/nanoGPT and
 CS336's component-based approach; not compatible with pretrained model weights.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 
 import torch
@@ -11,6 +11,10 @@ from torch import nn
 from torch.nn import functional as F
 
 from components import RMSNorm, rotate
+
+# Default loss_power for newly created Configs. train.py --loss-power sets it; the effective
+# value is stored in run.json and checkpoints, which pass it explicitly when reloading.
+LOSS_POWER = 1.0
 
 
 @dataclass(frozen=True)
@@ -21,6 +25,9 @@ class Config:
     heads: int = 4
     width: int = 128
     activation: str = "silu"
+    # Power mean exponent for aggregating per-token losses: 1.0 = plain mean (baseline),
+    # > 1 weights high-loss tokens more, < 1 weights low-loss tokens more.
+    loss_power: float = field(default_factory=lambda: LOSS_POWER)
 
     def __post_init__(self):
         if min(self.vocab_size, self.context, self.layers, self.heads, self.width) < 1:
@@ -29,6 +36,8 @@ class Config:
             raise ValueError("width must divide into heads with even head dimensions for RoPE")
         if self.activation not in ("silu", "gelu"):
             raise ValueError("Supported activations: silu, gelu")
+        if not self.loss_power > 0:
+            raise ValueError("loss_power must be positive")
 
 
 class Attention(nn.Module):
@@ -147,11 +156,19 @@ class GPT(nn.Module):
         # 7) optional loss
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(
+            per_token = F.cross_entropy(
                 logits.reshape(-1, logits.size(-1)),  # [B*T, V]
                 targets.reshape(-1),                  # [B*T]
                 ignore_index=-100,
+                reduction="none",                     # [B*T], 0 where target is -100
             )
+            losses = per_token[targets.reshape(-1) != -100]   # only real targets
+            p = self.config.loss_power
+            if p == 1.0:
+                loss = losses.mean()                  # baseline: plain mean, bit-identical
+            else:
+                # power mean M_p; clamp keeps the gradient p * L^(p-1) finite as L -> 0
+                loss = losses.clamp_min(1e-6).pow(p).mean().pow(1.0 / p)
 
         return logits, loss
 
