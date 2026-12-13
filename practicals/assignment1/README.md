@@ -38,10 +38,10 @@ the hardest 10% of tokens and on its own objective. The report has the analysis.
 
 | What | Where |
 |---|---|
-| Report | [`report/report.md`](report/report.md) (PDF: TODO) |
+| Report | [`report/report-assignment1.pdf`](report/report-assignment1.pdf) |
 | Model and training code | [`code/model.py`](code/model.py), [`code/train.py`](code/train.py) |
 | Tests | [`tests/test_student.py`](tests/test_student.py) (3 tests, each with what it catches and misses); supplied tests in `tests/` |
-| Test explanations and bug demo | *(TODO: `report/tests.md`, `report/bug_demo/`)* |
+| Test explanations and bug demo | [`report/tests-bug-demo.pdf`](report/tests-bug-demo.pdf). The bug's code change is also in git: in `Attention.forward`, `956da35` removes the causal mask, `b372fc0` replaces it with `.triu()` (attend to the future), and `8669f73` restores `.tril()` |
 | Figures and analysis scripts | [`report/figures/`](report/figures/), [`report/per_token_eval.py`](report/per_token_eval.py), [`report/make_figures.py`](report/make_figures.py) |
 | Configs | [`configs/final.json`](configs/final.json) (GPU runs), [`configs/laptop.json`](configs/laptop.json) (local checks) |
 
